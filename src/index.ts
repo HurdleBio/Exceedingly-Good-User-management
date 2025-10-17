@@ -1,50 +1,49 @@
-interface User {
-  id: number;
-  name: string;
-  email: string;
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import authRoutes from './routes/auth';
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+import fs from 'fs';
+if (!fs.existsSync('uploads')) {
+  fs.mkdirSync('uploads');
 }
 
-class UserService {
-  private users: User[] = [];
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-  addUser(user: Omit<User, 'id'>): User {
-    const newUser: User = {
-      id: this.users.length + 1,
-      ...user
-    };
-    this.users.push(newUser);
-    return newUser;
-  }
+app.use(cors({
+  origin: '*',
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 
-  getUsers(): User[] {
-    return this.users;
-  }
+app.use('/uploads', express.static('uploads'));
 
-  getUserById(id: number): User | undefined {
-    return this.users.find(user => user.id === id);
-  }
-}
+app.use('/api', authRoutes);
 
-function main(): void {
-  console.log('🚀 Starting Node.js TypeScript app...');
-  
-  const userService = new UserService();
-  
-  // Add some users
-  userService.addUser({ name: 'John Doe', email: 'john@example.com' });
-  userService.addUser({ name: 'Jane Smith', email: 'jane@example.com' });
-  
-  // Display users
-  console.log('Users:', userService.getUsers());
-  
-  // Find specific user
-  const user = userService.getUserById(1);
-  console.log('User 1:', user);
-  
-  console.log('✅ App completed successfully!');
-}
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+});
 
-// Run the app
-if (require.main === module) {
-  main();
-}
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error(err.stack);
+  res.status(500).json({ 
+    error: 'Something went wrong!',
+    details: err.message
+  });
+});
+
+app.use('*', (req, res) => {
+  res.status(404).json({ error: 'Route not found' });
+});
+
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+  console.log(`📁 Uploads directory: ${path.join(process.cwd(), 'uploads')}`);
+  console.log(`🔗 Health check: http://localhost:${PORT}/health`);
+  console.log(`👤 Auth routes: http://localhost:${PORT}/api/users`);
+});
